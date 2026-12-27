@@ -1,0 +1,9 @@
+image: node:22
+app-test:
+  script:
+    - cd app && npm test
+sim-test:
+  image: python:3.12
+  script:
+    - pip install cryptography
+    - cd sim && python3 -m unittest

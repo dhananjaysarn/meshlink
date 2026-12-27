@@ -1,0 +1,21 @@
+{
+  "name": "meshlink-app",
+  "version": "1.0.0",
+  "description": "MeshLink: offline + online chat with unique IDs. Private, public and hybrid networks. Runs on Windows, Mac, Linux, Android (Termux).",
+  "main": "src/node.js",
+  "bin": {
+    "meshlink": "src/cli.js",
+    "meshlink-relay": "src/relay.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js",
+    "relay": "node src/relay.js",
+    "test": "node --test test/core.test.js test/gui.test.js test/stress.test.js test/attack.test.js test/auth.test.js test/backup.test.js",
+    "gui": "node src/gui.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {}
+}

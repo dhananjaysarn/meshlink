@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MeshLink (simulation)</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#667085;--ac:#0b6bff;--ok:#12805c;--wa:#b45309;--er:#c62828;--bd:#e3e6ea;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1318;--card:#181e26;--tx:#eef1f5;--mut:#9aa4b2;--ac:#5b9bff;--ok:#3ecf9a;--wa:#f5a524;--er:#ff6b6b;--bd:#2a323d;color-scheme:dark}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:70px}
+header{padding:14px 16px 8px}h1{font-size:20px;margin:0}.sim{font-size:12px;color:var(--wa);margin-top:2px}
+main{padding:0 12px 12px;max-width:640px;margin:auto}.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:10px 2px;font-size:12px}nav button.on{color:var(--ac);font-weight:600}nav b{display:block;font-size:18px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}.tag{font-size:12px;border-radius:99px;padding:2px 8px;border:1px solid var(--bd);color:var(--mut)}
+.ok{color:var(--ok);border-color:var(--ok)}.wa{color:var(--wa);border-color:var(--wa)}.er{color:var(--er);border-color:var(--er)}
+button.p{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px}button.s{background:none;border:1px solid var(--bd);color:var(--tx);border-radius:10px;padding:8px 12px}
+input[type=text]{flex:1;min-width:0;border:1px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:10px;padding:10px;font-size:16px}
+.msg{max-width:82%;padding:8px 10px;border-radius:12px;margin:6px 0;background:var(--bg)}.me{margin-left:auto;background:var(--ac);color:#fff}.me small{color:#fff;opacity:.85}
+small{color:var(--mut);display:block;font-size:11px;margin-top:2px}.sos{width:100%;padding:22px;font-size:22px;background:var(--er);color:#fff;border:0;border-radius:16px}
+.sw{width:46px;height:26px;border-radius:13px;background:var(--bd);position:relative;border:0;flex:none}.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}.sw.on{background:var(--ok)}.sw.on::after{left:23px}
+pre{font-size:12px;white-space:pre-wrap;margin:0;max-height:220px;overflow:auto}h2{font-size:16px;margin:4px 0}.mut{color:var(--mut);font-size:13px}
+</style></head><body>
+<header><h1>MeshLink</h1><div class="sim">Simulation: no real radios or encryption here. Real, tested logic lives in sim/ and core/.</div></header>
+<main id="v"></main>
+<nav id="n"></nav>
+<script>
+const S={tab:'chats',chat:null,me:{relay:false,wifi:true,chg:false,bat:30,data:100},
+peers:{bob:{n:'Bob',on:true,relay:true,route:'direct'},chloe:{n:'Chloe',on:true,route:'relay via Bob'}},
+msgs:{bob:[],chloe:[],grp:[]},q:[],log:[],loc:{},sos:null};
+const T={en:{chats:'Chats',near:'Nearby',sos:'SOS',mlrx:'Share',set:'Settings',sending:'Sending…',stored:'Stored for later, no route yet',sent:'Sent, waiting for ACK',delivered:'Delivered',failed:'Failed',msg:'Message',send:'Send'},
+hi:{chats:'चैट',near:'आसपास',mlrx:'साझा',set:'सेटिंग्स',sending:'भेज रहे हैं…',stored:'बाद में भेजने के लिए सहेजा, अभी रास्ता नहीं',sent:'भेजा, पुष्टि की प्रतीक्षा',delivered:'पहुँच गया',failed:'विफल',msg:'संदेश',send:'भेजें'},
+mr:{chats:'चॅट',near:'जवळपास',mlrx:'शेअर',set:'सेटिंग्ज',sending:'पाठवत आहे…',stored:'नंतर पाठवण्यासाठी साठवला, सध्या मार्ग नाही',sent:'पाठवला, पोचपावतीची प्रतीक्षा',delivered:'पोहोचला',failed:'अयशस्वी',msg:'संदेश',send:'पाठवा'}};
+const tr=k=>(T[S.lang]||T.en)[k]||T.en[k];
+const tabs=[['chats','💬','Chats'],['near','📡','Nearby'],['sos','🆘','SOS'],['mlrx','🤝','Share'],['set','⚙️','Settings']];
+const L=t=>{S.log.unshift(new Date().toLocaleTimeString()+' '+t);S.log.length=40};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function path(id){if(id==='grp'){const a=path('bob'),c=path('chloe');return(a||c)?{ok:1,how:'Group'}:null}
+ const b=S.peers.bob,c=S.peers.chloe;
+ if(id==='bob')return b.on?{ok:1,how:'Direct'}:null;
+ if(b.on&&b.relay&&c.on)return{ok:1,how:'Via mesh relay (Bob)'};return null}
+function send(id,text,kind){
+ if(id==='grp'){const m={t:text,st:'stored',how:'',kind,exp:S.exp};S.msgs.grp.push(m);let ok=0;['bob','chloe'].forEach(k=>{if(path(k))ok++;else S.q.push({m:{t:text,st:'stored',how:''},id:k})});m.how=ok+'/2 members reached'+(ok<2?', rest stored':'');m.st=ok===2?'delivered':ok?'sent':'stored';L('Group message: '+m.how);return render()}
+ const m={t:text,st:'queued',how:'',kind,exp:S.exp};S.msgs[id].push(m);
+ const p=path(id);if(p){deliver(m,p,id)}else{m.st='stored';L('No route to '+S.peers[id].n+': stored for later');}
+ if(!p)S.q.push({m,id});render()}
+function deliver(m,p,id){m.st='sent';setTimeout(()=>{m.st='delivered';m.how=p.how;L('ACK from '+S.peers[id].n+' ('+p.how+')');render()},700)}
+function flush(){S.q=S.q.filter(({m,id})=>{const p=path(id);if(p){deliver(m,p,id);return false}return true});render()}
+const lab=new Proxy({},{get:(_,k)=>({queued:[tr('sending'),''],stored:[tr('stored'),'wa'],sent:[tr('sent'),'wa'],delivered:[tr('delivered'),'ok'],failed:[tr('failed'),'er']})[k]});
+function msgH(m){const [t]=lab[m.st];return`<div class="msg me">${esc(m.t)}<small>${t}${m.how?' · '+m.how:''}${m.exp?' · gone in '+m.exp:''}</small></div>`}
+function sw(k,o){return`<button class="sw ${o[k]?'on':''}" onclick="S.me.${k}=!S.me.${k};render()" aria-label="${k}"></button>`}
+const V={
+chats(){if(S.chat){const id=S.chat,p=S.peers[id]||{n:'Family group'},g=S.loc[id];
+ return`<div class="row"><button class="s" onclick="S.chat=null;render()">‹ Back</button><b>${p.n}</b><span class="tag ${path(id)?'ok':'wa'}">${path(id)?path(id).how:'Out of reach'}</span></div>
+ ${id!=='grp'?`<div class="card row"><span class="tag ${S.ver[id]?'ok':'wa'}">${S.ver[id]?'✔ Verified':'Not verified'}</span><button class="s" onclick="S.vf=S.vf==='${id}'?null:'${id}';render()">🔒 Safety number</button></div>${S.vf===id?safety(id):''}`:'<p class="mut">Group: Bob and Chloe. Members out of reach get the message later.</p>'}${id!=='grp'?callUI(id):''}<div class="card">${S.msgs[id].map(msgH).join('')||'<p class="mut">No messages yet.</p>'}</div>
+ ${g?`<div class="card row"><span>📍 Sharing location with ${p.n} until ${g}</span><button class="s" onclick="delete S.loc.${id};L('Location revoked');render()">Stop</button></div>`:`<button class="s" onclick="S.loc.${id}=new Date(Date.now()+36e5).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});L('Location shared 1h with ${p.n}');render()">📍 Share location for 1 hour</button>`}
+ <div class="row" style="margin-top:10px"><input type="text" id="t" placeholder="${tr('msg')}" onkeydown="if(event.key==='Enter')go()"><button class="s" onclick="send(S.chat,'📎 photo.jpg · 240 KB','file')">📎</button><button class="p" onclick="go()">${tr('send')}</button></div><div class="mut" style="margin-top:6px">Messages disappear after <select onchange="S.exp=this.value">${['1 hour','24 hours','7 days'].map(x=>`<option ${S.exp===x?'selected':''}>${x}</option>`).join('')}</select></div>`}
+ return idCard()+`<input type="text" placeholder="Search chats and messages" style="width:100%;margin-top:6px" oninput="const v=this.value.toLowerCase();document.querySelectorAll('.chat').forEach(c=>c.style.display=(c.dataset.t+' '+c.textContent).toLowerCase().includes(v)?'':'none')">`+[...Object.entries(S.peers),['grp',{n:'👪 Family group'}]].map(([id,p])=>{const l=S.msgs[id].slice(-1)[0];return`<div class="card row chat" data-t="${esc(S.msgs[id].map(x=>x.t).join(' '))}" onclick="S.chat='${id}';render()"><div><b>${p.n}</b><div class="mut">${l?esc(l.t):'Start a chat'}</div></div><span class="tag ${path(id)?'ok':'wa'}">${path(id)?path(id).how:'Out of reach'}</span></div>`}).join('')+`<p class="mut">Messages to people out of reach wait on your phone and send when a route returns.</p>`+groupsUI()},
+near(){if(!S.perm)return`<div class="card"><h2>Nearby access is off</h2><p>MeshLink can’t find phones around you without it. Messages will wait on your phone. Turn it on in Android Settings › Apps › MeshLink › Permissions.</p><button class="p" onclick="S.perm=true;render()">I turned it on</button></div>`;return radarUI()+`<h2>Nearby devices</h2>`+Object.entries(S.peers).map(([id,p])=>`<div class="card row"><div><b>${p.n}</b><div class="mut">${p.route}</div></div><div style="text-align:right"><button class="sw ${p.on?'on':''}" onclick="S.peers.${id}.on=!S.peers.${id}.on;L('${p.n} '+(S.peers.${id}.on?'came into range':'went out of range'));flush()"></button><small>${p.on?'In range':'Out of range'} (demo)</small></div></div>`).join('')+`<div class="card row"><span>Bob relays messages for others</span><button class="sw ${S.peers.bob.relay?'on':''}" onclick="S.peers.bob.relay=!S.peers.bob.relay;L('Bob relay '+(S.peers.bob.relay?'on':'off'));flush()"></button></div><p class="mut">Toggle devices to see how delivery status changes. Real discovery needs Bluetooth/Wi-Fi on Android (Phase 1).</p>`+V.net()},
+sos(){return`<div class="card"><h2>Emergency SOS</h2><p class="mut">Sends a high-priority alert to your nearby mesh contacts. It does <b>not</b> contact police or emergency services.</p>
+<div class="row"><span>Include my location</span><button class="sw ${S.sosLoc?'on':''}" onclick="S.sosLoc=!S.sosLoc;render()"></button></div><div class="mut">Emergency contacts (SOS goes only to these)</div>${Object.keys(S.peers).map(i=>`<div class="row"><span>${S.peers[i].n}</span><button class="sw ${S.ec[i]?'on':''}" onclick="S.ec.${i}=!S.ec.${i};render()"></button></div>`).join('')}<button class="sos" onclick="if(!Object.values(S.ec).some(Boolean)){alert('Choose an emergency contact first');return}if(confirm('Send SOS to nearby contacts?')){S.sos=new Date().toLocaleTimeString();L('SOS queued (priority 3)');Object.keys(S.ec).filter(k=>S.ec[k]).forEach(i=>send(i,'🆘 SOS'+(S.sosLoc?' (with location)':''),'sos'))}">SOS</button>
+${S.sos?`<p>SOS queued at ${S.sos}. Check each chat for per-contact delivery status.</p>`:''}</div>`},
+net(){const b=S.peers.bob,c=S.peers.chloe;const col=a=>a?'var(--ok)':'var(--mut)';
+ return`<h2>Network map</h2><div class="card"><svg viewBox="0 0 320 90" width="100%"><line x1="50" y1="45" x2="160" y2="45" stroke="${col(b.on)}" stroke-width="3"/><line x1="160" y1="45" x2="270" y2="45" stroke="${col(b.on&&b.relay&&c.on)}" stroke-width="3" stroke-dasharray="${b.relay?'':'5 5'}"/>
+ ${[['You',50,1],['Bob',160,b.on],['Chloe',270,c.on]].map(([n,x,o])=>`<circle cx="${x}" cy="45" r="20" fill="${col(o)}"/><text x="${x}" y="82" text-anchor="middle" font-size="12" fill="currentColor">${n}</text>`).join('')}</svg>
+ <p class="mut">Green = reachable. Dashed = relay off, so Chloe is out of reach.</p></div>`},
+mlrx(){const o=S.me;return`<h2>Share your phone</h2><div class="card">
+<div class="row"><div>Help relay others’ messages<div class="mut">Forwards encrypted packets only. Off by default.</div></div>${sw('relay',o)}</div>
+<div class="row"><span>Wi-Fi only</span>${sw('wifi',o)}</div><div class="row"><span>Only while charging</span>${sw('chg',o)}</div>
+<div class="row"><span>Stop below ${o.bat}% battery</span><input type="range" min="10" max="80" value="${o.bat}" oninput="S.me.bat=this.value;this.previousElementSibling.textContent='Stop below '+this.value+'% battery'"></div>
+<div class="row"><span>Data allowance ${o.data} MB/day</span><input type="range" min="10" max="500" step="10" value="${o.data}" oninput="S.me.data=this.value;this.previousElementSibling.textContent='Data allowance '+this.value+' MB/day'"></div></div>
+<div class="card"><h2>Your contribution</h2><div class="mut">Packets relayed: 0 · Data shared: 0 MB · Storage used: 0 MB<br>Counters stay at zero: this demo has no real relay running.</div>
+<button class="s" style="margin-top:8px" onclick="S.me.relay=false;L('All sharing turned off');render()">Turn everything off now</button></div>
+<p class="mut">Limits are saved in this UI only; real enforcement is on the roadmap (TASKS M5).</p>`},
+set(){return`<h2>You</h2><div class="card"><b>${esc(S.name||'No name set')}</b><div class="mut">Nearby phones see a rotating ID, not your name, phone or email.</div></div>
+<h2>Language / भाषा</h2><div class="card row">${['en','hi','mr'].map(l=>`<button class="${S.lang===l?'p':'s'}" onclick="S.lang='${l}';render()">${{en:'English',hi:'हिन्दी',mr:'मराठी'}[l]}</button>`).join('')}</div>
+<div class="card"><div class="mut">Text size</div><input type="range" min="14" max="24" value="${S.fs}" style="width:100%" oninput="S.fs=this.value;document.body.style.fontSize=this.value+'px'"></div>
+<h2>Privacy</h2><div class="card"><div class="row"><span>Hide me from nearby discovery</span>${sw('hide',S.me)}</div><div class="row"><span>Who can send me friend requests</span><select onchange="S.who=this.value">${['Anyone with my ID','Friends of friends','Nobody (QR only)'].map(x=>`<option ${S.who===x?'selected':''}>${x}</option>`).join('')}</select></div>
+<p class="mut">Relays see only routing info (size, expiry, opaque destination), never message text. This is not full anonymity: timing and size can still reveal patterns.</p></div>
+<h2>Diagnostics</h2><button class="s" style="margin-bottom:8px" onclick="S.perm=false;S.tab='near';render()">Demo: nearby permission denied</button><div class="card"><pre>${esc(S.log.join('\n')||'No events yet.')}</pre></div>`}};
+const A32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',enc=t=>new TextEncoder().encode(t);
+function b32(u){let o='',acc=0,bits=0;for(const b of u){acc=(acc<<8)|b;bits+=8;while(bits>=5){bits-=5;o+=A32[(acc>>bits)&31]}acc&=(1<<bits)-1}if(bits)o+=A32[(acc<<(5-bits))&31];return o}
+const sha=async u=>new Uint8Array(await crypto.subtle.digest('SHA-256',u));
+const chk=async(p,b)=>b32((await sha(enc('mlp1-id-chk'+p+b))).slice(0,2)).slice(0,2);
+const mkId=async(p,b)=>p+'-'+b.match(/.{4}/g).join('-')+'-'+await chk(p,b);
+const userId=async pub=>{const e=enc('mlp1-id'),m=new Uint8Array(e.length+pub.length);m.set(e);m.set(pub,e.length);return mkId('ML',b32((await sha(m)).slice(0,13)).slice(0,20))};
+const randId=p=>mkId(p,b32(crypto.getRandomValues(new Uint8Array(13))).slice(0,20));
+async function parseId(t,p){const x=t.toUpperCase().replace(/[\s\-_]/g,'');if(!x.startsWith(p)||x.length!==p.length+22)return null;const r=x.slice(p.length);if(!/^[A-Z2-7]+$/.test(r))return null;return(await chk(p,r.slice(0,20)))===r.slice(20)?r.slice(0,20):null}
+async function initId(){S.myId=await userId(crypto.getRandomValues(new Uint8Array(32)));render()}
+function idCard(){return`<div class="card"><div class="mut">Your MeshLink ID</div><b style="word-break:break-all">${S.myId||'Creating…'}</b>
+<div class="row" style="margin-top:8px"><button class="s" onclick="try{navigator.clipboard.writeText(S.myId)}catch(e){}">Copy</button><span class="mut">Share it with people you want to connect with. It is not a password.</span></div>
+<div class="row" style="margin-top:10px"><input type="text" id="fid" placeholder="Friend’s ID (ML-…)"><button class="p" onclick="addFriend()">Add</button></div><div class="mut" style="margin-top:6px">${esc(S.addMsg)}</div></div>`}
+async function addFriend(){const v=document.getElementById('fid').value,b=await parseId(v,'ML');
+ if(!b)S.addMsg='That ID is not valid. Check for typos.';
+ else{const id=await mkId('ML',b);if(id===S.myId)S.addMsg='That is your own ID.';else if(S.pending.includes(id))S.addMsg='Request already pending.';
+ else{S.pending.push(id);S.addMsg='Request prepared for …'+b.slice(-4)+'. It can be delivered once they are in range or you scan their QR card. Nothing is sent to a server.';L('Friend request queued (demo)')}}render()}
+async function newGroup(kind){const n=(document.getElementById('gname').value.trim()||(kind==='MG'?'New group':'New community')).slice(0,40);
+ S.groups.push({id:await randId(kind),name:n,kind});L((kind==='MG'?'Group':'Community')+' created: '+n);render()}
+async function mkInvite(i){S.inv[S.groups[i].id]=b32(crypto.getRandomValues(new Uint8Array(10)));render()}
+function groupsUI(){return`<h2 style="margin-top:16px">Groups and communities</h2><div class="card"><div class="row"><input type="text" id="gname" placeholder="Name"><button class="s" onclick="newGroup('MG')">New group</button><button class="s" onclick="newGroup('MC')">Community</button></div>
+${S.groups.map((g,i)=>`<div style="margin-top:10px"><b>${esc(g.name)}</b> <span class="tag">${g.kind==='MG'?'Group':'Community'}</span><div class="mut" style="word-break:break-all">${g.id}</div>${S.inv[g.id]?`<div class="mut">Invite code: <b>${S.inv[g.id]}</b><br>Signed by you, works once, expires in 24 hours (demo).</div>`:`<button class="s" style="margin-top:6px" onclick="mkInvite(${i})">Create invite</button>`}</div>`).join('')||'<p class="mut">Create a group (up to 50 people) or a community (channels, admins). Anyone joins only with a valid invite. Demo: chat screens for these come next.</p>'}</div>`}
+function radarUI(){const b=S.peers.bob,c=S.peers.chloe,cx=160,cy=150,pt=(r,d)=>[cx+r*Math.cos(d*Math.PI/180),cy+r*Math.sin(d*Math.PI/180)];
+ const dot=(p,r,d,col,dash,lab)=>{const[x,y]=pt(r,d);return`<circle cx="${x}" cy="${y}" r="8" fill="${col}" ${dash?'fill-opacity=".35" stroke="'+col+'" stroke-dasharray="3 3"':''}/><text x="${x}" y="${y+22}" text-anchor="middle" font-size="11" fill="currentColor">${lab}</text>`};
+ const pr=['Off','About 10 km','About 1 km','About 100 m','Exact'];
+ return`<h2>Radius map</h2><div class="card"><svg viewBox="0 0 320 300" width="100%" role="img" aria-label="Radar of nearby devices">
+ ${[[50,'very close'],[95,'near'],[140,'in range']].map(([r,t])=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bd)" stroke-width="1.5"/><text x="${cx+r*0.71+2}" y="${cy-r*0.71-2}" font-size="10" fill="var(--mut)">${t}</text>`).join('')}
+ <circle cx="${cx}" cy="${cy}" r="9" fill="var(--ac)"/><text x="${cx}" y="${cy+24}" text-anchor="middle" font-size="11" fill="currentColor">You</text>
+ ${b.on?dot(0,95,40,'var(--ok)',0,'Bob …'+'direct'):''}${path('chloe')?dot(0,140,205,'var(--wa)',1,'Chloe via Bob'):''}</svg>
+ <p class="mut">Dots show roughly how close, not where. Radio signal strength gives no direction, and walls and bodies change it a lot (distance can be off by 2 to 3 times). Dashed = reached through a relay, distance unknown.</p></div>
+ <div class="card"><div class="row"><span>Share my approximate location with friends I choose</span><select onchange="S.prec=this.value;L('Location precision: '+this.value)">${pr.map(x=>`<option ${S.prec===x?'selected':''}>${x}</option>`).join('')}</select></div><p class="mut">Off by default. Only chosen people, only while sharing is on, and you can stop anytime. Nobody can look you up through towers or satellites.</p></div>
+ <h2>Ways to reach beyond your area</h2><div class="card">${[['🌐','Internet gateway','A phone or router with internet that agreed to relay','None nearby (demo)'],['🏘️','Community gateway','A shared node run by a neighbourhood or group','None nearby (demo)'],['🛰️','Satellite gateway','Someone’s own satellite terminal. Space delay about 4 to 8 ms (low orbit) or about 240 to 260 ms (geostationary): fine for messages, poor for live voice','None nearby (demo)'],['📶','Cell towers','Your phone can see its own towers, but towers cannot be used to find or contact other people','Not used'],['🆘','Phone satellite SOS','Built into some phones through carriers or the phone maker. Apps like MeshLink mostly cannot use it','Not available to MeshLink']].map(([i,t,d,st])=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--bd)"><div>${i} <b>${t}</b><div class="mut">${d}</div></div><span class="tag">${st}</span></div>`).join('')}</div>`}
+function callUI(id){const p=path(id),c=S.call;
+ if(c&&c.id===id)return`<div class="card row"><span>${c.st==='ringing'?'Calling '+S.peers[id].n+'…':'In call · '+c.q}<small>Demo: no real audio</small></span><button class="p" style="background:var(--er)" onclick="S.call=null;L('Call ended');render()">End</button></div>`;
+ if(!p)return`<div class="card mut">📞 Voice calls need a live connection. Send a message instead; it waits for a route.</div>`;
+ const q=p.how==='Direct'?'Good quality expected (direct link)':'May be choppy (relayed, about 2 hops)';
+ return`<div class="card row"><span class="mut">${q}</span><button class="s" onclick="S.call={id:'${id}',st:'ringing',q:'${q}'};L('Call started (demo)');setTimeout(()=>{if(S.call&&S.call.id==='${id}'){S.call.st='active';render()}},1500);render()">📞 Call</button></div>`}
+function safety(id){let h=[...S.peers[id].n+'meshlink'].reduce((a,c)=>(a*31+c.charCodeAt(0))%1000000007,7),g=[];for(let i=0;i<6;i++){h=(h*48271)%2147483647;g.push(String(h%100000).padStart(5,'0'))}
+ return`<div class="card"><b>${g.join(' ')}</b><p class="mut">Compare these numbers with ${S.peers[id].n} in person or on a call you trust. If they match, nobody is impersonating them. (Demo numbers; real ones come from both public keys.)</p><button class="p" onclick="S.ver.${id}=!S.ver.${id};L('${S.peers[id].n} '+(S.ver.${id}?'marked verified':'verification cleared'));render()">${S.ver[id]?'Clear verification':'Mark as verified'}</button></div>`}
+const OB=[['Message without internet','Messages hop through nearby phones that choose to help. If nobody is in range, they wait on your phone and send when a route returns. No route means no delivery.'],['Permissions, and why','Nearby devices / Bluetooth: find phones around you.\nNotifications: new messages.\nLocation: optional, only when you choose to share, never public.'],['Pick a nickname','Not your phone or email. Nearby phones see a rotating ID instead.']];
+function onb(){const[t,d]=OB[S.onb];return`<div class="card" style="margin-top:40px"><div class="mut">Step ${S.onb+1} of 3</div><h2 style="font-size:22px">${t}</h2><p style="white-space:pre-line">${d}</p>${S.onb===2?'<input type="text" id="nm" placeholder="Nickname" style="width:100%;margin-bottom:12px">':''}<button class="p" style="width:100%" onclick="${S.onb===2?"S.name=document.getElementById('nm').value.trim()||'Me';":''}S.onb++;render()">${S.onb===2?'Start':'Next'}</button></div>`}
+function go(){const i=document.getElementById('t');if(i.value.trim()){send(S.chat,i.value.trim());}}
+function render(){render0();document.querySelectorAll('.sw').forEach(b=>{b.setAttribute('role','switch');b.setAttribute('aria-checked',b.classList.contains('on'))})}
+function render0(){if(S.onb<3){document.getElementById('n').innerHTML='';document.getElementById('v').innerHTML=onb();return}
+document.getElementById('v').innerHTML=V[S.tab]();document.getElementById('n').innerHTML=tabs.map(([k,i,n])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';render()"><b>${i}</b>${tr(k)}</button>`).join('');}
+S.myId='';S.pending=[];S.groups=[];S.inv={};S.addMsg='';S.who='Anyone with my ID';S.prec='Off';S.sosLoc=false;S.lang='en';S.fs=16;S.ec={bob:true,chloe:false};S.perm=true;S.onb=0;S.exp='24 hours';S.ver={bob:false,chloe:false};S.vf=null;S.name='';render();initId();
+</script></body></html>

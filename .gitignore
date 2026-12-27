@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+target/
+build/
+.gradle/
+local.properties
+*.jks
+*.keystore
+.env
+node_modules/
+.meshlink/
+identity.json
+*.bak

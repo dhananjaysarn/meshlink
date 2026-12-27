@@ -1,0 +1,13 @@
+[package]
+name = "meshlink-core"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+sha2 = "0.10"
+snow = "0.9"          # audited-style Noise implementation; pin and review before release
+chacha20poly1305 = "0.10"
+hkdf = "0.12"

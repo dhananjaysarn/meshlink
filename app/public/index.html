@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MeshLink</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#14181f;--mut:#667085;--ac:#0b6bff;--ok:#12805c;--wa:#b45309;--er:#c62828;--bd:#e3e6ea;--me:#dbeafe;--them:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#181e26;--tx:#eef1f5;--mut:#9aa4b2;--ac:#5b9bff;--ok:#3ecf9a;--wa:#f5a524;--er:#ff6b6b;--bd:#2a323d;--me:#1d3557;--them:#202833;color-scheme:dark}}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,select{font:inherit;color:inherit}
+#app{display:flex;height:100%;max-width:1100px;margin:auto}
+aside{width:320px;border-right:1px solid var(--bd);background:var(--card);display:flex;flex-direction:column;min-width:0}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{padding:12px 14px;border-bottom:1px solid var(--bd);background:var(--card)}
+h1{font-size:18px;margin:0}.sub{font-size:12px;color:var(--mut)}
+.tabs{display:flex;border-bottom:1px solid var(--bd)}.tabs button{flex:1;padding:10px 4px;background:none;border:0;border-bottom:3px solid transparent;color:var(--mut);cursor:pointer}
+.tabs button.on{color:var(--ac);border-color:var(--ac);font-weight:600}
+.list{flex:1;overflow:auto}.item{padding:10px 14px;border-bottom:1px solid var(--bd);cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.item:hover,.item.on{background:var(--bg)}.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.id{font-size:11px;color:var(--mut);word-break:break-all}
+.tag{font-size:11px;border:1px solid var(--bd);border-radius:99px;padding:1px 7px;color:var(--mut);white-space:nowrap}.tag.ok{color:var(--ok);border-color:var(--ok)}.tag.wa{color:var(--wa);border-color:var(--wa)}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:8px 14px;cursor:pointer}.btn.g{background:none;color:var(--ac);border:1px solid var(--ac)}.btn.r{background:var(--er)}
+.box{padding:12px 14px;border-bottom:1px solid var(--bd)}.row{display:flex;gap:8px;align-items:center}
+input,select{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px 10px;width:100%}
+#msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:78%;padding:8px 11px;border-radius:14px;background:var(--them);border:1px solid var(--bd);word-wrap:break-word;white-space:pre-wrap}
+.m.me{align-self:flex-end;background:var(--me)}.m small{display:block;color:var(--mut);font-size:11px}
+#bar{display:flex;gap:8px;padding:10px;border-top:1px solid var(--bd);background:var(--card)}
+.empty{margin:auto;color:var(--mut);text-align:center;padding:24px;max-width:420px}
+.priv{font-size:12px;padding:6px 14px;background:var(--bg);color:var(--mut);border-bottom:1px solid var(--bd)}
+.priv.pub{color:var(--wa)}
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 14px;border-radius:10px;display:none;max-width:90%;z-index:9}
+dialog{border:1px solid var(--bd);border-radius:14px;background:var(--card);color:var(--tx);max-width:460px;width:92%}
+.back{display:none}
+@media(max-width:700px){aside{width:100%}main{display:none}#app.chat aside{display:none}#app.chat main{display:flex}.back{display:inline-block}}
+</style></head><body>
+<div id="app">
+<aside>
+ <header><h1>MeshLink <span id="net" class="tag"></span></h1>
+  <div class="sub">Your unique ID (tap to copy)</div><div class="id" id="myid" style="cursor:pointer"></div>
+  <div class="row" style="margin-top:8px"><input id="myname" maxlength="32" placeholder="Your name"><select id="mode" style="width:auto"><option value="hybrid">Hybrid</option><option value="public">Public</option><option value="private">Private</option></select></div>
+  <div class="sub" id="modehelp" style="margin-top:6px"></div></header>
+ <div class="tabs"><button data-t="chats" class="on">Chats</button><button data-t="nearby">Nearby</button><button data-t="rooms">Rooms</button><button data-t="more">More</button></div>
+ <div class="list" id="list"></div>
+</aside>
+<main>
+ <header class="row"><button class="btn g back" id="back">‹</button><div style="min-width:0"><div class="nm" id="ctitle">Welcome</div><div class="sub" id="csub"></div></div></header>
+ <div class="priv" id="privbar" style="display:none"></div>
+ <div id="msgs"><div class="empty"><b>Welcome to MeshLink</b><br><br>Chat with anyone by their unique ID — with or without internet.<br><br>1. Open <b>Nearby</b> to see who is around, or <b>More › Add by ID</b>.<br>2. Send a request. When they accept, you can chat privately.<br>3. <b>Private</b> chats are sealed: no relay, server or company can read them.</div></div>
+ <div id="bar" style="display:none"><input id="txt" maxlength="4000" placeholder="Type a message" autocomplete="off"><button class="btn" id="send">Send</button></div>
+</main></div>
+<div id="toast"></div>
+<dialog id="dlg"><div id="dlgbody"></div></dialog>
+<script>
+"use strict";
+const T="__TOKEN__";
+let S=null,tab="chats",cur=null,hist=[]; // cur = {type:'chat',id,name} | {type:'room',room}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const MODEHELP={private:"Private: invisible. Only your contacts can message you.",public:"Public: visible to everyone nearby/online; you can post in rooms.",hybrid:"Hybrid: visible, with private chats and public rooms."};
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",3500)}
+async function api(path,body){
+  try{const r=await fetch("/api/"+path+(body===undefined?(path.includes("?")?"&":"?")+"t="+T:""),body===undefined?{}:{method:"POST",headers:{"x-token":T,"content-type":"application/json"},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.error||("error "+r.status));return j}
+  catch(e){toast(e.message==="Failed to fetch"?"MeshLink is not running. Start it again.":e.message);throw e}}
+const get=(p)=>api(p);
+async function refresh(){try{S=await get("state");render()}catch{}}
+function render(){
+  if(!S)return;
+  $("#myid").textContent=S.id; if(document.activeElement!==$("#myname"))$("#myname").value=S.name; $("#mode").value=S.mode; $("#modehelp").textContent=MODEHELP[S.mode];
+  const n=$("#net");n.textContent=(S.lan?"Offline-ready":"")+(S.relay?(S.lan?" + ":"")+(S.relay.ready?"Online":"Connecting…"):"");n.className="tag "+((S.relay&&S.relay.ready)||S.lan?"ok":"wa");
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+  const L=$("#list");let h="";
+  if(tab==="chats"){
+    if(S.requests.length)h+=S.requests.map(r=>`<div class="box"><div class="nm">${esc(r.name)} wants to connect</div><div class="id">${esc(r.id)}</div><div class="sub">“${esc(r.note)}”</div><div class="row" style="margin-top:6px"><button class="btn" data-a="accept" data-id="${esc(r.id)}">Accept</button><button class="btn g" data-a="decline" data-id="${esc(r.id)}">Decline</button><button class="btn g" data-a="block" data-id="${esc(r.id)}">Block</button></div></div>`).join("");
+    h+=S.contacts.map(c=>`<div class="item ${cur&&cur.id===c.id?"on":""}" data-open="${esc(c.id)}" data-name="${esc(c.name)}"><div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="id">${esc(c.id)}</div></div>${S.peers.some(p=>p.id===c.id)?'<span class="tag ok">here</span>':'<span class="tag">away</span>'}</div>`).join("");
+    if(!S.contacts.length&&!S.requests.length)h+='<div class="empty">No chats yet.<br>Open <b>Nearby</b> or <b>More</b> to add someone by their ID.</div>';
+    if(S.queued)h+=`<div class="sub" style="padding:10px 14px">${S.queued} message(s) waiting to be delivered</div>`;
+  }else if(tab==="nearby"){
+    h+=S.peers.length?S.peers.map(p=>`<div class="item"><div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="id">${esc(p.id)}</div></div>${p.contact?'<span class="tag ok">contact</span>':`<button class="btn" data-a="add" data-id="${esc(p.id)}">Add</button>`}</div>`).join(""):'<div class="empty">Nobody nearby yet.<br>Put devices on the same Wi-Fi/hotspot, or connect to a relay in <b>More</b>. Private-mode users stay invisible.</div>';
+  }else if(tab==="rooms"){
+    h+=`<div class="box row"><input id="newroom" maxlength="24" placeholder="Room name (public)"><button class="btn" data-a="join">Join</button></div>`;
+    h+=S.rooms.map(r=>`<div class="item ${cur&&cur.room===r?"on":""}" data-room="${esc(r)}"><div class="nm">#${esc(r)}</div><span class="tag wa">public</span></div>`).join("");
+  }else{
+    h+=`<div class="box"><b>Add by unique ID</b><div class="row" style="margin-top:6px"><input id="addid" placeholder="ML-XXXX-XXXX-…"></div><div class="row" style="margin-top:6px"><input id="addnote" maxlength="140" placeholder="Short note (optional)"><button class="btn" data-a="addid">Send</button></div><div class="sub">Works even if they are offline now: it is sent when they appear.</div></div>`;
+    if(S.outgoing.length)h+=`<div class="box"><b>Waiting for reply</b>${S.outgoing.map(o=>`<div class="id">${esc(o.id)} ${o.sent?"(sent)":"(will send when reachable)"}</div>`).join("")}</div>`;
+    h+=`<div class="box"><b>Internet relay</b><div class="sub">Optional. Lets you chat when not on the same network. A relay cannot read private messages.</div><div class="row" style="margin-top:6px"><input id="relayurl" placeholder="ws://host:8787" value="${S.relay?esc(S.relay.url.replace(/\/$/,"")):""}"><button class="btn" data-a="relay">Connect</button></div></div>`;
+    h+=`<div class="box"><b>Your privacy</b><div class="sub">Everything stays on this device (identity, contacts, messages). There is no MeshLink account or company server. Private chats are end-to-end encrypted. Public rooms are readable by everyone in that room.</div></div>`;
+    if(S.contacts.length)h+=`<div class="box"><b>Contacts</b>${S.contacts.map(c=>`<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(c.name)}</span><span><button class="btn g" data-a="remove" data-id="${esc(c.id)}">Remove</button> <button class="btn g" data-a="block" data-id="${esc(c.id)}">Block</button></span></div>`).join("")}</div>`;
+    if(S.blocked.length)h+=`<div class="box"><b>Blocked</b>${S.blocked.map(b=>`<div class="row" style="justify-content:space-between;margin-top:6px"><span class="id">${esc(b)}</span><button class="btn g" data-a="unblock" data-id="${esc(b)}">Unblock</button></div>`).join("")}</div>`;
+  }
+  const keep={a:$("#addid")?.value,n:$("#addnote")?.value,r:$("#newroom")?.value,u:$("#relayurl")?.value};
+  L.innerHTML=h;
+  if($("#addid")&&keep.a)$("#addid").value=keep.a; if($("#addnote")&&keep.n)$("#addnote").value=keep.n; if($("#newroom")&&keep.r)$("#newroom").value=keep.r; if($("#relayurl")&&keep.u)$("#relayurl").value=keep.u;
+}
+function show(){
+  const bar=$("#bar"),pv=$("#privbar");
+  if(!cur){bar.style.display="none";pv.style.display="none";return}
+  bar.style.display="flex";pv.style.display="block";$("#app").classList.add("chat");
+  if(cur.type==="chat"){$("#ctitle").textContent=cur.name;$("#csub").textContent=cur.id;pv.className="priv";pv.textContent="🔒 Private chat — end-to-end encrypted. Only you and "+cur.name+" can read this."}
+  else{$("#ctitle").textContent="#"+cur.room;$("#csub").textContent="public room";pv.className="priv pub";pv.textContent="🌐 Public room — everyone in this room can read and see your name. Use a private chat for secrets."}
+  loadHist();
+}
+async function loadHist(){try{hist=await get("history?k="+encodeURIComponent(cur.type==="chat"?cur.id:"room:"+cur.room)+"&x=1");drawMsgs()}catch{}}
+function drawMsgs(){
+  const M=$("#msgs");
+  M.innerHTML=hist.length?hist.map(m=>{const me=m.dir==="out";return `<div class="m ${me?"me":""}">${!me&&cur.type==="room"?`<small>${esc(m.name)}</small>`:""}${esc(m.text)}<small>${new Date(m.ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}${me&&cur.type==="chat"?(m.status==="delivered"?" ✓✓ delivered":" ✓ sent"):""}</small></div>`}).join(""):'<div class="empty">No messages yet. Say hello.</div>';
+  M.scrollTop=M.scrollHeight;
+}
+async function doSend(){
+  const t=$("#txt").value.trim();if(!t||!cur)return;$("#txt").value="";
+  try{cur.type==="chat"?await api("send",{id:cur.id,text:t}):await api("say",{room:cur.room,text:t});await loadHist()}catch{$("#txt").value=t}
+}
+document.addEventListener("click",async e=>{
+  const el=e.target.closest("[data-a],[data-open],[data-room],.tabs button,#back,#myid,#send");if(!el)return;
+  if(el.matches(".tabs button")){tab=el.dataset.t;return render()}
+  if(el.id==="back"){$("#app").classList.remove("chat");cur=null;show();return render()}
+  if(el.id==="send")return doSend();
+  if(el.id==="myid"){try{await navigator.clipboard.writeText(S.id);toast("ID copied")}catch{toast(S.id)}return}
+  if(el.dataset.open){cur={type:"chat",id:el.dataset.open,name:el.dataset.name};render();return show()}
+  if(el.dataset.room){cur={type:"room",room:el.dataset.room};render();return show()}
+  const a=el.dataset.a,id=el.dataset.id;
+  try{
+    if(a==="accept"){await api("accept",{id});toast("Accepted")}
+    else if(a==="decline")await api("decline",{id});
+    else if(a==="block"){if(confirm("Block this ID? They can no longer reach you."))await api("block",{id})}
+    else if(a==="unblock")await api("unblock",{id});
+    else if(a==="remove"){if(confirm("Remove this contact?"))await api("remove",{id})}
+    else if(a==="add"){await api("add",{id,note:"Hi, let's connect"});toast("Request sent")}
+    else if(a==="addid"){await api("add",{id:$("#addid").value,note:$("#addnote").value});$("#addid").value="";$("#addnote").value="";toast("Request queued")}
+    else if(a==="join"){const r=await api("join",{room:$("#newroom").value||"lobby"});$("#newroom").value="";cur={type:"room",room:r.room};tab="rooms";show()}
+    else if(a==="relay"){await api("relay",{url:$("#relayurl").value});toast("Connecting to relay…")}
+  }catch{}
+  refresh();
+});
+$("#txt").addEventListener("keydown",e=>{if(e.key==="Enter")doSend()});
+$("#mode").addEventListener("change",async e=>{try{await api("mode",{mode:e.target.value})}catch{}refresh()});
+$("#myname").addEventListener("change",async e=>{try{await api("name",{name:e.target.value})}catch{}refresh()});
+function live(){
+  const es=new EventSource("/api/events?t="+T);
+  es.onmessage=ev=>{try{const {type,data}=JSON.parse(ev.data);
+    if(type==="request")toast("New contact request from "+data.name);
+    if(type==="message"&&(!cur||cur.id!==data.from))toast(data.name+": "+data.text.slice(0,60));
+    refresh();if(cur&&(type==="message"||type==="room-message"||type==="status"))loadHist()}catch{}};
+  es.onerror=()=>{};
+}
+refresh();live();setInterval(refresh,4000);
+</script></body></html>

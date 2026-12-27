@@ -1,0 +1,11 @@
+syntax = "proto3";
+package meshlink.v1;
+// Plaintext bodies, encrypted end-to-end inside the MLP/1 payload.
+message Chat      { string text = 1; uint64 sent_at = 2; }
+message Ack       { bytes acked_packet_id = 1; }
+message Location  { sint32 lat_e5 = 1; sint32 lon_e5 = 2; uint64 expires_at = 3; }
+message Sos       { string note = 1; Location loc = 2; }
+message FileOffer { bytes file_id = 1; string name = 2; uint64 size = 3; bytes sha256 = 4; uint32 chunk_size = 5; }
+message FileChunk { bytes file_id = 1; uint32 index = 2; bytes data = 3; }
+message CallSignal { bytes call_id = 1; Kind kind = 2; uint32 codec_bps = 3;
+  enum Kind { RING = 0; ACCEPT = 1; REJECT = 2; BUSY = 3; END = 4; } }
