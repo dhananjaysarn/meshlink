@@ -7,6 +7,7 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, macos-15-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
@@ -18,6 +19,9 @@ jobs:
         with: { node-version: 22 }
       - name: Build executable
         run: |
+          exec > >(tee build.log) 2>&1
+          trap 'sleep 2; echo "::error::$(tail -c 1500 build.log | tr "\r\n" "  ")"' ERR
+          set -x
           node build/bundle.js
           node --experimental-sea-config dist/sea.json
           EXE=dist/meshlink; [ "$RUNNER_OS" = Windows ] && EXE=dist/MeshLink-Windows.exe
