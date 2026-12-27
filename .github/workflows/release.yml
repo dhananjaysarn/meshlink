@@ -1,0 +1,60 @@
+name: release-apps
+on:
+  push:
+    tags: ["v1.1.*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, macos-15-intel, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: { shell: bash, working-directory: app }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build executable
+        run: |
+          node build/bundle.js
+          node --experimental-sea-config dist/sea.json
+          EXE=dist/meshlink; [ "$RUNNER_OS" = Windows ] && EXE=dist/MeshLink-Windows.exe
+          node -e "require('fs').copyFileSync(process.execPath, process.argv[1])" "$EXE"
+          chmod u+w "$EXE"
+          EXTRA=""
+          if [ "$RUNNER_OS" = macOS ]; then codesign --remove-signature "$EXE"; EXTRA="--macho-segment-name NODE_SEA"; fi
+          npx --yes postject@1.0.0-alpha.6 "$EXE" NODE_SEA_BLOB dist/sea.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2 $EXTRA
+          if [ "$RUNNER_OS" = macOS ]; then codesign --sign - "$EXE"; fi
+          echo "EXE=$EXE" >> "$GITHUB_ENV"
+      - name: Check the app really opens
+        run: |
+          MESHLINK_HOME="$RUNNER_TEMP/ml" "$EXE" --no-open > run.log 2>&1 &
+          for i in $(seq 1 30); do sleep 1; curl -sf http://127.0.0.1:7777/ | grep -q MeshLink && { kill $!; exit 0; }; done
+          cat run.log; exit 1
+      - name: Package
+        run: |
+          mkdir out
+          if [ "$RUNNER_OS" = Windows ]; then cp "$EXE" out/
+          elif [ "$RUNNER_OS" = macOS ]; then
+            NAME=MeshLink-Mac-AppleSilicon; [ "$(uname -m)" = x86_64 ] && NAME=MeshLink-Mac-Intel
+            mkdir dmg && cp "$EXE" dmg/MeshLink.command && codesign --force --sign - dmg/MeshLink.command
+            hdiutil create -volname MeshLink -srcfolder dmg -ov -format UDZO "out/$NAME.dmg"
+          else
+            mkdir -p deb/DEBIAN deb/usr/local/bin deb/usr/share/applications
+            install -m755 "$EXE" deb/usr/local/bin/meshlink
+            printf 'Package: meshlink\nVersion: 1.1.0\nArchitecture: amd64\nMaintainer: MeshLink\nDescription: Offline and online chat\n' > deb/DEBIAN/control
+            printf '[Desktop Entry]\nType=Application\nName=MeshLink\nExec=/usr/local/bin/meshlink\nTerminal=true\nCategories=Network;\n' > deb/usr/share/applications/meshlink.desktop
+            dpkg-deb --root-owner-group --build deb out/MeshLink-Linux.deb
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.os }}", path: app/out/* }
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "MeshLink apps" --notes "Download the file for your computer and open it. Builds are unsigned." --latest

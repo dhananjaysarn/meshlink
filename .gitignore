@@ -11,3 +11,4 @@ node_modules/
 .meshlink/
 identity.json
 *.bak
+app/dist/
