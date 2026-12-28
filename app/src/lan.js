@@ -7,7 +7,8 @@ const MAX_FRAME = 256 * 1024;
 
 function localAddrs() {
   const out = [];
-  for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === "IPv4" && !a.internal) out.push(a);
+  let nets = {}; try { nets = os.networkInterfaces(); } catch {}
+  for (const list of Object.values(nets)) for (const a of list || []) if (a.family === "IPv4" && !a.internal) out.push(a);
   return out;
 }
 function broadcastAddrs() {

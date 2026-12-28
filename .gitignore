@@ -12,3 +12,5 @@ node_modules/
 identity.json
 *.bak
 app/dist/
+android-app/app/libnode/
+android-app/app/src/main/assets/

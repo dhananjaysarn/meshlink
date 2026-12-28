@@ -18,6 +18,7 @@ process.on("uncaughtException", e => console.error("recovered:", e && e.message)
 process.on("unhandledRejection", e => console.error("recovered:", e && e.message));
 const noOpen = process.argv.includes("--no-open");
 __r("./gui").startGui().then(g => {
+  if (process.env.MESHLINK_PORT_FILE) require("fs").writeFileSync(process.env.MESHLINK_PORT_FILE, String(g.port));
   console.log("MeshLink is running: " + g.url + "\\nKeep this window open. Close it to quit.");
   if (noOpen) return;
   const { spawn } = require("child_process");

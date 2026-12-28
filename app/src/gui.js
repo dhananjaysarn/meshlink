@@ -42,7 +42,8 @@ async function startGui(o = {}) {
       const host = String(req.headers.host || "");
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) { res.writeHead(403); return res.end("forbidden"); }   // DNS-rebinding protection
       const u = new URL(req.url, "http://x");
-      if (req.method === "GET" && u.pathname === "/") { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" }); return res.end(html.replace("__TOKEN__", TOKEN)); }
+      if (req.method === "GET" && u.pathname === "/") {
+        if (process.env.MESHLINK_PAGE_KEY && u.searchParams.get("k") !== process.env.MESHLINK_PAGE_KEY) { res.writeHead(403); return res.end("forbidden"); } res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" }); return res.end(html.replace("__TOKEN__", TOKEN)); }
       if (u.searchParams.get("t") !== TOKEN && req.headers["x-token"] !== TOKEN) { res.writeHead(401); return res.end("unauthorized"); }
       if (req.method === "GET" && u.pathname === "/api/state") return json(res, 200, view());
       if (req.method === "GET" && u.pathname === "/api/history") { const k = String(u.searchParams.get("k") || ""); return json(res, 200, node.history(k).slice(-200)); }

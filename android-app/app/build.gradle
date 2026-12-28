@@ -1,0 +1,18 @@
+plugins { id "com.android.application" }
+def abis = (project.findProperty("abis") ?: "arm64-v8a,armeabi-v7a").split(",")
+android {
+    namespace "com.meshlink.chat"
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.meshlink.chat"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.1.2"
+        ndk { abiFilters(*abis) }
+        externalNativeBuild { cmake { arguments "-DANDROID_STL=c++_shared" } }
+    }
+    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt" } }
+    sourceSets { main { jniLibs.srcDirs = ["libnode/bin"] } }
+    packagingOptions { jniLibs { useLegacyPackaging true } }
+}
