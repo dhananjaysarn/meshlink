@@ -1,0 +1,3 @@
+document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chips button').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('ans').textContent=b.dataset.a.replace('&#39;',"'")});
+const u=navigator.userAgent,f=/Android/.test(u)?['MeshLink-Android.apk','Android']:/Windows/.test(u)?['MeshLink-Windows.exe','Windows']:/Linux/.test(u)?['MeshLink-Linux.deb','Linux']:null;
+if(f){const g=document.getElementById('get');g.href=document.querySelector('[data-f="'+f[0]+'"]').href;g.textContent='Download free for '+f[1]}
