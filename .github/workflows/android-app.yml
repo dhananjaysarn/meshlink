@@ -41,4 +41,4 @@ jobs:
           gradle -p android-app clean assembleDebug --no-daemon
           cp android-app/app/build/outputs/apk/debug/app-debug.apk MeshLink-Android.apk
       - env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release upload v1.1.2 MeshLink-Android.apk --clobber
+        run: gh release upload v1.1.3 MeshLink-Android.apk --clobber && gh release edit v1.1.3 --latest

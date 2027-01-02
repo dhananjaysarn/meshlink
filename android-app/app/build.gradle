@@ -7,8 +7,8 @@ android {
         applicationId "com.meshlink.chat"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.1.2"
+        versionCode 2
+        versionName "1.1.3"
         ndk { abiFilters(*abis) }
         externalNativeBuild { cmake { arguments "-DANDROID_STL=c++_shared" } }
     }

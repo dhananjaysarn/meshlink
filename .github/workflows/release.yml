@@ -48,7 +48,7 @@ jobs:
           else
             mkdir -p deb/DEBIAN deb/usr/local/bin deb/usr/share/applications
             install -m755 "$EXE" deb/usr/local/bin/meshlink
-            printf 'Package: meshlink\nVersion: 1.1.0\nArchitecture: amd64\nMaintainer: MeshLink\nDescription: Offline and online chat\n' > deb/DEBIAN/control
+            printf 'Package: meshlink\nVersion: 1.1.3\nArchitecture: amd64\nMaintainer: MeshLink\nDescription: Offline and online chat\n' > deb/DEBIAN/control
             printf '[Desktop Entry]\nType=Application\nName=MeshLink\nExec=/usr/local/bin/meshlink\nTerminal=true\nCategories=Network;\n' > deb/usr/share/applications/meshlink.desktop
             dpkg-deb --root-owner-group --build deb out/MeshLink-Linux.deb
           fi
@@ -61,4 +61,4 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: files, merge-multiple: true }
       - env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "MeshLink apps" --notes "Download the file for your computer and open it. Builds are unsigned." --latest
+        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "MeshLink apps" --notes "Download the file for your computer and open it. Builds are unsigned." --latest=false

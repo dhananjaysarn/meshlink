@@ -31,21 +31,35 @@ input,select{background:var(--bg);border:1px solid var(--bd);border-radius:10px;
 dialog{border:1px solid var(--bd);border-radius:14px;background:var(--card);color:var(--tx);max-width:460px;width:92%}
 .back{display:none}
 @media(max-width:700px){aside{width:100%}main{display:none}#app.chat aside{display:none}#app.chat main{display:flex}.back{display:inline-block}}
+
+:root{--ac:#6d4cff;--me:#e4dcff;--wall:#efeae6}
+@media(prefers-color-scheme:dark){:root{--ac:#9d86ff;--me:#3b2d7a;--wall:#0b0e12}}
+aside{position:relative}aside header{background:#5b3df5;color:#fff}aside header .sub,aside header .id{color:#e8e3ff}aside header .tag{color:#fff;border-color:#fff8}
+details summary{cursor:pointer;font-size:14px;margin-top:4px}details input,details select{color:var(--tx)}
+#q{margin:8px 10px;width:calc(100% - 20px);border-radius:99px}
+.tabs{order:9;border-top:1px solid var(--bd);border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0)}.tabs button{border:0;font-size:13px;min-height:56px}.tabs button::before{display:block;font-size:20px}
+.tabs [data-t=chats]::before{content:"💬"}.tabs [data-t=nearby]::before{content:"📡"}.tabs [data-t=rooms]::before{content:"👥"}.tabs [data-t=more]::before{content:"⚙️"}.tabs button.on{background:#6d4cff18}
+.item{justify-content:flex-start;gap:12px;padding:12px 14px}.item>div:not(.av){flex:1}.av{flex:none;width:46px;height:46px;border-radius:50%;background:#6d4cff;color:#fff;display:grid;place-items:center;font-weight:700;font-size:19px}
+#msgs{background:var(--wall)}.m{border:0;box-shadow:0 1px 1px #0002;border-radius:12px 12px 12px 2px}.m.me{border-radius:12px 12px 2px 12px}
+#txt{border-radius:99px;padding:12px 16px}#send{border-radius:50%;width:48px;height:48px;flex:none;padding:0;font-size:20px}
+#fab{position:absolute;right:16px;bottom:76px;width:56px;height:56px;border-radius:50%;font-size:28px;padding:0;box-shadow:0 3px 10px #0004}
 </style></head><body>
 <div id="app">
 <aside>
  <header><h1>MeshLink <span id="net" class="tag"></span></h1>
-  <div class="sub">Your unique ID (tap to copy)</div><div class="id" id="myid" style="cursor:pointer"></div>
+  <details><summary>My profile and ID</summary><div class="sub">Your unique ID (tap to copy)</div><div class="id" id="myid" style="cursor:pointer"></div>
   <div class="row" style="margin-top:8px"><input id="myname" maxlength="32" placeholder="Your name"><select id="mode" style="width:auto"><option value="hybrid">Hybrid</option><option value="public">Public</option><option value="private">Private</option></select></div>
-  <div class="sub" id="modehelp" style="margin-top:6px"></div></header>
+  <div class="sub" id="modehelp" style="margin-top:6px"></div></details></header>
+ <input id="q" placeholder="Search" aria-label="Search">
  <div class="tabs"><button data-t="chats" class="on">Chats</button><button data-t="nearby">Nearby</button><button data-t="rooms">Rooms</button><button data-t="more">More</button></div>
  <div class="list" id="list"></div>
+ <button class="btn" id="fab" title="Add a friend" aria-label="Add a friend">+</button>
 </aside>
 <main>
  <header class="row"><button class="btn g back" id="back">‹</button><div style="min-width:0"><div class="nm" id="ctitle">Welcome</div><div class="sub" id="csub"></div></div></header>
  <div class="priv" id="privbar" style="display:none"></div>
  <div id="msgs"><div class="empty"><b>Welcome to MeshLink</b><br><br>Chat with anyone by their unique ID — with or without internet.<br><br>1. Open <b>Nearby</b> to see who is around, or <b>More › Add by ID</b>.<br>2. Send a request. When they accept, you can chat privately.<br>3. <b>Private</b> chats are sealed: no relay, server or company can read them.</div></div>
- <div id="bar" style="display:none"><input id="txt" maxlength="4000" placeholder="Type a message" autocomplete="off"><button class="btn" id="send">Send</button></div>
+ <div id="bar" style="display:none"><input id="txt" maxlength="4000" placeholder="Type a message" autocomplete="off"><button class="btn" id="send" aria-label="Send">➤</button></div>
 </main></div>
 <div id="toast"></div>
 <dialog id="dlg"><div id="dlgbody"></div></dialog>
@@ -54,6 +68,8 @@ dialog{border:1px solid var(--bd);border-radius:14px;background:var(--card);colo
 const T="__TOKEN__";
 let S=null,tab="chats",cur=null,hist=[]; // cur = {type:'chat',id,name} | {type:'room',room}
 const $=s=>document.querySelector(s);
+const av=n=>`<div class="av">${esc((String(n||"?").trim()[0]||"?").toUpperCase())}</div>`;
+function filter(){const q=$("#q").value.toLowerCase();document.querySelectorAll("#list .item").forEach(i=>i.style.display=i.textContent.toLowerCase().includes(q)?"":"none")}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MODEHELP={private:"Private: invisible. Only your contacts can message you.",public:"Public: visible to everyone nearby/online; you can post in rooms.",hybrid:"Hybrid: visible, with private chats and public rooms."};
 function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",3500)}
@@ -71,14 +87,14 @@ function render(){
   const L=$("#list");let h="";
   if(tab==="chats"){
     if(S.requests.length)h+=S.requests.map(r=>`<div class="box"><div class="nm">${esc(r.name)} wants to connect</div><div class="id">${esc(r.id)}</div><div class="sub">“${esc(r.note)}”</div><div class="row" style="margin-top:6px"><button class="btn" data-a="accept" data-id="${esc(r.id)}">Accept</button><button class="btn g" data-a="decline" data-id="${esc(r.id)}">Decline</button><button class="btn g" data-a="block" data-id="${esc(r.id)}">Block</button></div></div>`).join("");
-    h+=S.contacts.map(c=>`<div class="item ${cur&&cur.id===c.id?"on":""}" data-open="${esc(c.id)}" data-name="${esc(c.name)}"><div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="id">${esc(c.id)}</div></div>${S.peers.some(p=>p.id===c.id)?'<span class="tag ok">here</span>':'<span class="tag">away</span>'}</div>`).join("");
+    h+=S.contacts.map(c=>`<div class="item ${cur&&cur.id===c.id?"on":""}" data-open="${esc(c.id)}" data-name="${esc(c.name)}">${av(c.name)}<div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="id">${esc(c.id)}</div></div>${S.peers.some(p=>p.id===c.id)?'<span class="tag ok">here</span>':'<span class="tag">away</span>'}</div>`).join("");
     if(!S.contacts.length&&!S.requests.length)h+='<div class="empty">No chats yet.<br>Open <b>Nearby</b> or <b>More</b> to add someone by their ID.</div>';
     if(S.queued)h+=`<div class="sub" style="padding:10px 14px">${S.queued} message(s) waiting to be delivered</div>`;
   }else if(tab==="nearby"){
-    h+=S.peers.length?S.peers.map(p=>`<div class="item"><div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="id">${esc(p.id)}</div></div>${p.contact?'<span class="tag ok">contact</span>':`<button class="btn" data-a="add" data-id="${esc(p.id)}">Add</button>`}</div>`).join(""):'<div class="empty">Nobody nearby yet.<br>Put devices on the same Wi-Fi/hotspot, or connect to a relay in <b>More</b>. Private-mode users stay invisible.</div>';
+    h+=S.peers.length?S.peers.map(p=>`<div class="item">${av(p.name)}<div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="id">${esc(p.id)}</div></div>${p.contact?'<span class="tag ok">contact</span>':`<button class="btn" data-a="add" data-id="${esc(p.id)}">Add</button>`}</div>`).join(""):'<div class="empty">Nobody nearby yet.<br>Put devices on the same Wi-Fi/hotspot, or connect to a relay in <b>More</b>. Private-mode users stay invisible.</div>';
   }else if(tab==="rooms"){
     h+=`<div class="box row"><input id="newroom" maxlength="24" placeholder="Room name (public)"><button class="btn" data-a="join">Join</button></div>`;
-    h+=S.rooms.map(r=>`<div class="item ${cur&&cur.room===r?"on":""}" data-room="${esc(r)}"><div class="nm">#${esc(r)}</div><span class="tag wa">public</span></div>`).join("");
+    h+=S.rooms.map(r=>`<div class="item ${cur&&cur.room===r?"on":""}" data-room="${esc(r)}">${av(r)}<div class="nm">#${esc(r)}</div><span class="tag wa">public</span></div>`).join("");
   }else{
     h+=`<div class="box"><b>Add by unique ID</b><div class="row" style="margin-top:6px"><input id="addid" placeholder="ML-XXXX-XXXX-…"></div><div class="row" style="margin-top:6px"><input id="addnote" maxlength="140" placeholder="Short note (optional)"><button class="btn" data-a="addid">Send</button></div><div class="sub">Works even if they are offline now: it is sent when they appear.</div></div>`;
     if(S.outgoing.length)h+=`<div class="box"><b>Waiting for reply</b>${S.outgoing.map(o=>`<div class="id">${esc(o.id)} ${o.sent?"(sent)":"(will send when reachable)"}</div>`).join("")}</div>`;
@@ -88,7 +104,7 @@ function render(){
     if(S.blocked.length)h+=`<div class="box"><b>Blocked</b>${S.blocked.map(b=>`<div class="row" style="justify-content:space-between;margin-top:6px"><span class="id">${esc(b)}</span><button class="btn g" data-a="unblock" data-id="${esc(b)}">Unblock</button></div>`).join("")}</div>`;
   }
   const keep={a:$("#addid")?.value,n:$("#addnote")?.value,r:$("#newroom")?.value,u:$("#relayurl")?.value};
-  L.innerHTML=h;
+  L.innerHTML=h;filter();
   if($("#addid")&&keep.a)$("#addid").value=keep.a; if($("#addnote")&&keep.n)$("#addnote").value=keep.n; if($("#newroom")&&keep.r)$("#newroom").value=keep.r; if($("#relayurl")&&keep.u)$("#relayurl").value=keep.u;
 }
 function show(){
@@ -131,6 +147,8 @@ document.addEventListener("click",async e=>{
   }catch{}
   refresh();
 });
+$("#q").addEventListener("input",filter);
+$("#fab").addEventListener("click",()=>{tab="more";render();$("#addid")?.focus()});
 $("#txt").addEventListener("keydown",e=>{if(e.key==="Enter")doSend()});
 $("#mode").addEventListener("change",async e=>{try{await api("mode",{mode:e.target.value})}catch{}refresh()});
 $("#myname").addEventListener("change",async e=>{try{await api("name",{name:e.target.value})}catch{}refresh()});
